@@ -57,7 +57,7 @@ QED
 (* --------------- Generating Lists ------------------------------------------*)
 
 Definition GEN_LIST_SET_DEF:
-    GEN_LIST_SET s n = {l | LENGTH l = n ∧ ∀i. i < n ⇒ EL i l ∈ s}
+    GEN_LIST_SET n s = {l | LENGTH l = n ∧ ∀i. i < n ⇒ EL i l ∈ s}
 End
 
 (*
@@ -69,14 +69,14 @@ End
 
 (* Proof by Claude *)
 Theorem GEN_LIST_SET_1:
-    ∀s. GEN_LIST_SET s 1 = IMAGE (λx. [x]) s
+    ∀s. GEN_LIST_SET 1 s = IMAGE (λx. [x]) s
 Proof
     simp[GEN_LIST_SET_DEF,EXTENSION] >> Cases_on ‘x’ >> simp[] >> Cases_on ‘t’ >> simp[]
 QED
 
 (* Proof by Claude *)
 Theorem general_cross_APPEND_GEN_LIST_SET:
-    ∀s m n. general_cross $++ (GEN_LIST_SET s m) (GEN_LIST_SET s n) = GEN_LIST_SET s (m + n)
+    ∀m n s. general_cross $++ (GEN_LIST_SET m s) (GEN_LIST_SET n s) = GEN_LIST_SET (m + n) s
 Proof
     rw[Once EXTENSION,IN_general_cross,GEN_LIST_SET_DEF] >> eq_tac >> rw[]
     >- simp[]
@@ -86,19 +86,19 @@ QED
 
 (* Proof by Claude *)
 Theorem TAKE_DROP_GEN_LIST_SET:
-    ∀s m n l. l ∈ GEN_LIST_SET s (m + n) ⇒
-        TAKE m l ∈ GEN_LIST_SET s m ∧ DROP m l ∈ GEN_LIST_SET s n
+    ∀m n s l. l ∈ GEN_LIST_SET (m + n) s ⇒
+        TAKE m l ∈ GEN_LIST_SET m s ∧ DROP m l ∈ GEN_LIST_SET n s
 Proof
     rw[GEN_LIST_SET_DEF,EL_TAKE,EL_DROP]
 QED
 
 (* Proof by Claude *)
 Theorem FINITE_GEN_LIST_SET:
-    ∀s n. FINITE s ⇒ FINITE (GEN_LIST_SET s n)
+    ∀n s. FINITE s ⇒ FINITE (GEN_LIST_SET n s)
 Proof
     rpt strip_tac >> Induct_on ‘n’
-    >- (‘GEN_LIST_SET s 0 = {[]}’ by simp[GEN_LIST_SET_DEF,EXTENSION] >> simp[]) >>
-    ‘GEN_LIST_SET s (SUC n) = general_cross $++ (GEN_LIST_SET s 1) (GEN_LIST_SET s n)’ by
+    >- (‘GEN_LIST_SET 0 s = {[]}’ by simp[GEN_LIST_SET_DEF,EXTENSION] >> simp[]) >>
+    ‘GEN_LIST_SET (SUC n) s = general_cross $++ (GEN_LIST_SET 1 s) (GEN_LIST_SET n s)’ by
         simp[general_cross_APPEND_GEN_LIST_SET,ADD1] >>
     simp[FINITE_general_cross,GEN_LIST_SET_1]
 QED
@@ -466,19 +466,19 @@ QED
 (* --------------- Loosening pair_operation_def ------------------------------*)
 
 (*
-Note to self:
+TODO: Note to self:
 trivialTheory.pos_fn_integral_cmult_clean depricated ->
 lebesgueTheory.pos_fn_integral_cmul_general
 *)
 
 Definition pair_operation_weak_def:
-    pair_operation_weak cons A D car cdr ⇔
+    pair_operation_weak cons car cdr A D ⇔
     (∀a b. a ∈ A ∧ b ∈ D ⇒ car (cons a b) = a ∧ cdr (cons a b) = b) ∧
     ∀a b c d. a ∈ A ∧ c ∈ A ∧ b ∈ D ∧ d ∈ D ⇒ (cons a b = cons c d ⇔ a = c ∧ b = d)
 End
 
 Theorem general_prod_measure_general_cross:
-    ∀cons car cdr m1 m2 A B. pair_operation_weak cons (m_space m1) (m_space m2) car cdr ∧
+    ∀cons car cdr m1 m2 A B. pair_operation_weak cons car cdr (m_space m1) (m_space m2) ∧
         measure_space m1 ∧ measure_space m2 ∧
         A ∈ measurable_sets m1 ∧ B ∈ measurable_sets m2 ⇒
         general_prod_measure cons m1 m2 (general_cross cons A B) =
@@ -507,7 +507,7 @@ Proof
 QED
 
 Theorem measure_space_general_prod_measure':
-    ∀cons car cdr m1 m2. pair_operation_weak cons (m_space m1) (m_space m2) car cdr ∧
+    ∀cons car cdr m1 m2. pair_operation_weak cons car cdr (m_space m1) (m_space m2) ∧
         sigma_finite_measure_space m1 ∧
         sigma_finite_measure_space m2 ⇒
         measure_space (general_prod_measure_space cons m1 m2)
@@ -559,7 +559,7 @@ Proof
 QED
 
 Theorem prob_space_general_prod_measure:
-    ∀cons car cdr m1 m2. pair_operation_weak cons (m_space m1) (m_space m2) car cdr ∧
+    ∀cons car cdr m1 m2. pair_operation_weak cons car cdr (m_space m1) (m_space m2) ∧
         prob_space m1 ∧ prob_space m2 ⇒
         prob_space (general_prod_measure_space cons m1 m2)
 Proof
@@ -574,21 +574,21 @@ QED
 (* -------------------------------------------------------------------------- *)
 (* Memoryless channel probability                                             *)
 (*                                                                            *)
-(* Takes a channel c, input a, and output b, and returns the probability      *)
-(* of returning output b given input a.                                       *)
+(* Takes a channel W, input x, and output y, and returns the probability      *)
+(* of returning output y given input x.                                       *)
 (* -------------------------------------------------------------------------- *)
 Definition mcp_def:
-    mcp c a b = mcchannel c a {b}
+    mcp W x y = mcchannel W x {y}
 End
 
 Theorem mcp_alt:
-    mcp = λc a b. mcchannel c a {b}
+    mcp = λW x y. mcchannel W x {y}
 Proof
     simp[FUN_EQ_THM,mcp_def]
 QED
 
 Theorem measure_mcprob_space:
-    ∀c a. measure (mcprob_space c a) = mcchannel c a
+    ∀W x. measure (mcprob_space W x) = mcchannel W x
 Proof
     rw[mcprob_space_alt]
 QED
@@ -598,7 +598,7 @@ QED
 (* has two possible inputs                                                    *)
 (* -------------------------------------------------------------------------- *)
 Definition binary_mc_def:
-    binary_mc c ⇔ CARD (mcdomain c) = 2
+    binary_mc W ⇔ CARD (mcdomain W) = 2
 End
 
 (* -------------------------------------------------------------------------- *)
@@ -611,16 +611,15 @@ End
 (* event.                                                                     *)
 (* -------------------------------------------------------------------------- *)
 Definition discrete_mc_def:
-  discrete_mc c ⇔ FINITE (mcdomain c) ∧
-                  FINITE (mccodomain c) ∧
-                  ∀y. y ∈ mccodomain c ⇒ {y} ∈ mcevents c
+    discrete_mc W ⇔ FINITE (mcdomain W) ∧ FINITE (mccodomain W) ∧
+        ∀y. y ∈ mccodomain W ⇒ {y} ∈ mcevents W
 End
 
 Theorem mcevents_discrete:
-    ∀c. discrete_mc c ⇒ mcevents c = POW (mccodomain c)
+    ∀W. discrete_mc W ⇒ mcevents W = POW (mccodomain W)
 Proof
     rw[discrete_mc_def] >>
-    qspec_then ‘c’ assume_tac memoryless_channel_wf_sigma_algebra_property >>
+    qspec_then ‘W’ assume_tac memoryless_channel_wf_sigma_algebra_property >>
     gs[mcsigma_alt] >> irule SUBSET_ANTISYM >> conj_tac
     >- (simp[SUBSET_DEF] >> simp[IN_POW] >>
         dxrule SIGMA_ALGEBRA_SUBSET_CLASS >> simp[subset_class_def]) >>
@@ -637,13 +636,13 @@ Proof
 QED
 
 Theorem mcsigma_discrete:
-    ∀c. discrete_mc c ⇒ mcsigma c = (mccodomain c,POW (mccodomain c))
+    ∀W. discrete_mc W ⇒ mcsigma W = (mccodomain W,POW (mccodomain W))
 Proof
     simp[mcsigma_alt,mcevents_discrete]
 QED
 
 Theorem discrete_mc_discrete_prob_space_channel:
-    ∀c a. discrete_mc c ∧ a ∈ mcdomain c ⇒ discrete_prob_space (mcprob_space c a)
+    ∀W x. discrete_mc W ∧ x ∈ mcdomain W ⇒ discrete_prob_space (mcprob_space W x)
 Proof
     rw[] >> drule_then assume_tac memoryless_channel_wf_prob_space_property >>
     simp[discrete_prob_space_def,discrete_msp_def] >>
@@ -654,13 +653,13 @@ QED
 (* Reading the components back out of a channel built from a wf rep.          *)
 (* Theorem and proof by Claude *)
 Theorem memoryless_channel_ABS_components:
-    ∀r. wf_memoryless_channel r ⇒
-        mcdomain (memoryless_channel_ABS r) = mcdomain0 r ∧
-        mcsigma (memoryless_channel_ABS r) = mcsigma0 r ∧
-        mccodomain (memoryless_channel_ABS r) = mccodomain0 r ∧
-        mcevents (memoryless_channel_ABS r) = mcevents0 r ∧
-        mcchannel (memoryless_channel_ABS r) = mcchannel0 r ∧
-        mcprob_space (memoryless_channel_ABS r) = mcprob_space0 r
+    ∀W. wf_memoryless_channel W ⇒
+        mcdomain (memoryless_channel_ABS W) = mcdomain0 W ∧
+        mcsigma (memoryless_channel_ABS W) = mcsigma0 W ∧
+        mccodomain (memoryless_channel_ABS W) = mccodomain0 W ∧
+        mcevents (memoryless_channel_ABS W) = mcevents0 W ∧
+        mcchannel (memoryless_channel_ABS W) = mcchannel0 W ∧
+        mcprob_space (memoryless_channel_ABS W) = mcprob_space0 W
 Proof
     rw[memoryless_channel_ABSREP] >>
     simp[mcdomain_def,mcsigma_def,mccodomain_def,mcevents_def,mcchannel_def,mcprob_space_def,
@@ -702,62 +701,62 @@ QED
 
 (* prove above wf under some conditions *)
 Definition meta_lift_channel_rep_def:
-    meta_lift_channel_rep (upa:α->γ) (downa:γ->α) (upb:β->δ) (downb:δ->β) W = (
-        IMAGE upa (mcdomain W),
-        (IMAGE upb (mccodomain W), IMAGE (IMAGE upb) (mcevents W)),
-        (λal bls. mcchannel W (downa al) (IMAGE downb bls)))
+    meta_lift_channel_rep (upx:α->γ) (downx:γ->α) (upy:β->δ) (downy:δ->β) W = (
+        IMAGE upx (mcdomain W),
+        (IMAGE upy (mccodomain W), IMAGE (IMAGE upy) (mcevents W)),
+        (λxl yls. mcchannel W (downx xl) (IMAGE downy yls)))
 End
 
-(* The lifted output space is an isomorphic copy of W's, transported by upb. *)
+(* The lifted output space is an isomorphic copy of W's, transported by upy. *)
 (* Theorem and proof by Claude *)
 Theorem wf_memoryless_channel_meta_lift_channel:
-    ∀upa downa upb downb W.
-        (∀a. a ∈ mcdomain W ⇒ downa (upa a) = a) ∧
-        (∀b. b ∈ mccodomain W ⇒ downb (upb b) = b) ⇒
-        wf_memoryless_channel (meta_lift_channel_rep upa downa upb downb W)
+    ∀upx downx upy downy W.
+        (∀x. x ∈ mcdomain W ⇒ downx (upx x) = x) ∧
+        (∀y. y ∈ mccodomain W ⇒ downy (upy y) = y) ⇒
+        wf_memoryless_channel (meta_lift_channel_rep upx downx upy downy W)
 Proof
     rpt gen_tac >> strip_tac >>
     ‘sigma_algebra (mccodomain W,mcevents W)’ by
         metis_tac[memoryless_channel_wf_sigma_algebra_property,mcsigma_alt] >>
-    ‘BIJ upb (mccodomain W) (IMAGE upb (mccodomain W))’ by (
+    ‘BIJ upy (mccodomain W) (IMAGE upy (mccodomain W))’ by (
         simp[BIJ_DEF,INJ_DEF,SURJ_DEF] >> metis_tac[]) >>
     ‘∀s. s ∈ mcevents W ⇒ s ⊆ mccodomain W’ by (
         rw[] >> drule_then (qspec_then ‘s’ mp_tac) SIGMA_ALGEBRA_SUBSET_SPACE >>
         simp[space_def,subsets_def]) >>
-    ‘∀s. s ⊆ mccodomain W ⇒ IMAGE downb (IMAGE upb s) = s’ by (
+    ‘∀s. s ⊆ mccodomain W ⇒ IMAGE downy (IMAGE upy s) = s’ by (
         rw[Once EXTENSION] >> metis_tac[SUBSET_DEF]) >>
-    ‘∀s. s ⊆ mccodomain W ⇒ PREIMAGE upb (IMAGE upb s) ∩ mccodomain W = s’ by (
+    ‘∀s. s ⊆ mccodomain W ⇒ PREIMAGE upy (IMAGE upy s) ∩ mccodomain W = s’ by (
         rw[Once EXTENSION,PREIMAGE_def] >> metis_tac[SUBSET_DEF]) >>
-    ‘sigma_algebra (IMAGE upb (mccodomain W),IMAGE (IMAGE upb) (mcevents W))’ by (
-        qspecl_then [‘(mccodomain W,mcevents W)’,‘IMAGE upb (mccodomain W)’,‘upb’] mp_tac
+    ‘sigma_algebra (IMAGE upy (mccodomain W),IMAGE (IMAGE upy) (mcevents W))’ by (
+        qspecl_then [‘(mccodomain W,mcevents W)’,‘IMAGE upy (mccodomain W)’,‘upy’] mp_tac
             IMAGE_SIGMA_ALGEBRA >> simp[space_def,subsets_def]) >>
     simp[wf_memoryless_channel_def,meta_lift_channel_rep_def,mcsigma0_def,mcdomain0_def,
          mcprob_space0_def,mccodomain0_def,mcevents0_def,mcchannel0_def,PULL_EXISTS] >>
-    qx_gen_tac ‘a’ >> strip_tac >>
-    ‘prob_space (mccodomain W,mcevents W,mcchannel W a)’ by
+    qx_gen_tac ‘x’ >> strip_tac >>
+    ‘prob_space (mccodomain W,mcevents W,mcchannel W x)’ by
         metis_tac[memoryless_channel_wf_prob_space_property,mcprob_space_alt] >>
     simp[prob_space_def] >> reverse conj_tac >- gs[prob_space_def] >>
     (* drule rather than irule: the theorem's type variables clash with ours. *)
-    ‘measure_space (mccodomain W,mcevents W,mcchannel W a)’ by gs[prob_space_def] >>
+    ‘measure_space (mccodomain W,mcevents W,mcchannel W x)’ by gs[prob_space_def] >>
     drule_then irule measure_space_isomorphic >>
-    simp[isomorphic_def] >> qexists_tac ‘upb’ >>
+    simp[isomorphic_def] >> qexists_tac ‘upy’ >>
     simp[in_measure_preserving,in_measurability_preserving,PULL_EXISTS]
 QED
 
 Definition meta_lift_channel_def:
-    meta_lift_channel (upa:α->γ) (downa:γ->α) (upb:β->δ) (downb:δ->β) W =
-        memoryless_channel_ABS (meta_lift_channel_rep upa downa upb downb W)
+    meta_lift_channel (upx:α->γ) (downx:γ->α) (upy:β->δ) (downy:δ->β) W =
+        memoryless_channel_ABS (meta_lift_channel_rep upx downx upy downy W)
 End
 
 (* Theorem(s) and proof by Claude, reworked *)
 Theorem meta_lift_channel_components:
-    ∀upa downa upb downb W.
-        (∀a. a ∈ mcdomain W ⇒ downa (upa a) = a) ∧
-        (∀b. b ∈ mccodomain W ⇒ downb (upb b) = b) ⇒
-        mcdomain (meta_lift_channel upa downa upb downb W) = IMAGE upa (mcdomain W) ∧
-        mccodomain (meta_lift_channel upa downa upb downb W) = IMAGE upb (mccodomain W) ∧
-        mcevents (meta_lift_channel upa downa upb downb W) =
-            IMAGE (IMAGE upb) (mcevents W)
+    ∀upx downx upy downy W.
+        (∀x. x ∈ mcdomain W ⇒ downx (upx x) = x) ∧
+        (∀y. y ∈ mccodomain W ⇒ downy (upy y) = y) ⇒
+        mcdomain (meta_lift_channel upx downx upy downy W) = IMAGE upx (mcdomain W) ∧
+        mccodomain (meta_lift_channel upx downx upy downy W) = IMAGE upy (mccodomain W) ∧
+        mcevents (meta_lift_channel upx downx upy downy W) =
+            IMAGE (IMAGE upy) (mcevents W)
 Proof
     rpt gen_tac >> strip_tac >>
     drule_all wf_memoryless_channel_meta_lift_channel >> strip_tac >>
@@ -767,24 +766,24 @@ Proof
 QED
 
 Theorem discrete_mc_meta_lift_channel:
-    ∀upa downa upb downb W. discrete_mc W ∧
-        (∀a. a ∈ mcdomain W ⇒ downa (upa a) = a) ∧
-        (∀b. b ∈ mccodomain W ⇒ downb (upb b) = b) ⇒
-        discrete_mc (meta_lift_channel upa downa upb downb W)
+    ∀upx downx upy downy W. discrete_mc W ∧
+        (∀x. x ∈ mcdomain W ⇒ downx (upx x) = x) ∧
+        (∀y. y ∈ mccodomain W ⇒ downy (upy y) = y) ⇒
+        discrete_mc (meta_lift_channel upx downx upy downy W)
 Proof
     rw[] >> simp[discrete_mc_def,meta_lift_channel_components,PULL_EXISTS] >>
     ntac 2 $ irule_at Any IMAGE_FINITE >> simp[iffLR discrete_mc_def] >>
-    qx_gen_tac ‘b’ >> strip_tac >> qexists ‘{b}’ >>
+    qx_gen_tac ‘y’ >> strip_tac >> qexists ‘{y}’ >>
     simp[IMAGE_SING] >> gs[discrete_mc_def]
 QED
 
 Theorem meta_lift_channel_prob:
-    ∀upa downa upb downb W.
-        (∀a. a ∈ mcdomain W ⇒ downa (upa a) = a) ∧
-        (∀b. b ∈ mccodomain W ⇒ downb (upb b) = b) ⇒
-        (∀al bl. mcp (meta_lift_channel upa downa upb downb W) al bl = mcp W (downa al) (downb bl)) ∧
-        ∀al bls. mcchannel (meta_lift_channel upa downa upb downb W) al bls =
-            mcchannel W (downa al) (IMAGE downb bls)
+    ∀upx downx upy downy W.
+        (∀x. x ∈ mcdomain W ⇒ downx (upx x) = x) ∧
+        (∀y. y ∈ mccodomain W ⇒ downy (upy y) = y) ⇒
+        (∀xl yl. mcp (meta_lift_channel upx downx upy downy W) xl yl = mcp W (downx xl) (downy yl)) ∧
+        ∀xl yls. mcchannel (meta_lift_channel upx downx upy downy W) xl yls =
+            mcchannel W (downx xl) (IMAGE downy yls)
 Proof
     rpt gen_tac >> strip_tac >> conj_asm2_tac >- rw[mcp_def] >>
     drule_all wf_memoryless_channel_meta_lift_channel >>
@@ -806,14 +805,14 @@ QED
 
 Theorem list_lift_channel_components_discrete:
     ∀W. discrete_mc W ⇒
-        mcdomain (list_lift_channel W) = GEN_LIST_SET (mcdomain W) 1 ∧
-        mccodomain (list_lift_channel W) = GEN_LIST_SET (mccodomain W) 1 ∧
-        mcevents (list_lift_channel W) = POW (GEN_LIST_SET (mccodomain W) 1)
+        mcdomain (list_lift_channel W) = GEN_LIST_SET 1 (mcdomain W) ∧
+        mccodomain (list_lift_channel W) = GEN_LIST_SET 1 (mccodomain W) ∧
+        mcevents (list_lift_channel W) = POW (GEN_LIST_SET 1 (mccodomain W))
 Proof
     gen_tac >> strip_tac >>
     simp[discrete_mc_list_lift_channel,mcevents_discrete] >> csimp[] >>
     simp[list_lift_channel_def,GEN_LIST_SET_1] >>
-    qspecl_then [‘λa. [a]’,‘HD’,‘λb:β. [b]’,‘HD:β list -> β’,‘W’]
+    qspecl_then [‘λx. [x]’,‘HD’,‘λy:β. [y]’,‘HD:β list -> β’,‘W’]
         mp_tac meta_lift_channel_components >>
     simp[]
 QED
@@ -827,7 +826,7 @@ Proof
 QED
 
 Definition list_lift_range_channel_def:
-    list_lift_range_channel = meta_lift_channel I I (λb:β. [b]) HD
+    list_lift_range_channel = meta_lift_channel I I (λy:β. [y]) HD
 End
 
 Definition INL_lift_channel_def:
@@ -874,12 +873,12 @@ Definition basic_fusion_channel_rep_def:
     basic_fusion_channel_rep splitn W0 W1 = (
         general_cross $++ (mcdomain W0) (mcdomain W1),
         general_sigma $++ (mcsigma W0) (mcsigma W1),
-        (λa01. let a0 = TAKE splitn a01; a1 = DROP splitn a01 in
-            general_prod_measure $++ (mcprob_space W0 a0) (mcprob_space W1 a1)))
+        (λx01. let x0 = TAKE splitn x01; x1 = DROP splitn x01 in
+            general_prod_measure $++ (mcprob_space W0 x0) (mcprob_space W1 x1)))
 End
 
 Theorem wf_memoryless_channel_basic_fusion_channel:
-    ∀W0 W1 splitin splitout. (∀x0. x0 ∈ mcdomain W0 ⇒ LENGTH x0 = splitin) ∧
+    ∀splitin splitout W0 W1. (∀x0. x0 ∈ mcdomain W0 ⇒ LENGTH x0 = splitin) ∧
         (∀y0. y0 ∈ mccodomain W0 ⇒ LENGTH y0 = splitout) ⇒
         wf_memoryless_channel (basic_fusion_channel_rep splitin W0 W1)
 Proof
@@ -887,21 +886,21 @@ Proof
     >- (rw[basic_fusion_channel_rep_def,mcsigma0_def] >>
         irule sigma_algebra_general_sigma >>
         simp[memoryless_channel_wf_sigma_algebra_property,SIGMA_ALGEBRA_SUBSET_CLASS]) >>
-    qx_gen_tac ‘a’ >>
+    qx_gen_tac ‘x’ >>
     rw[basic_fusion_channel_rep_def,mcdomain0_def,mcprob_space0_def,
         mccodomain0_def,mcevents0_def,mcchannel0_def,mcsigma0_def] >>
     simp[general_sigma_def] >> ntac 2 $ simp[Once $ GSYM SIGMA_REDUCE] >>
-    qspecl_then [‘$++’,‘mcprob_space W0 (TAKE splitin a)’,‘mcprob_space W1 (DROP splitin a)’] mp_tac $
+    qspecl_then [‘$++’,‘mcprob_space W0 (TAKE splitin x)’,‘mcprob_space W1 (DROP splitin x)’] mp_tac $
         SRULE [GSYM general_prod_measure_def] $ GSYM general_prod_measure_space >>
     simp[mcprob_space_alt,GSYM general_sigma_def,mcsigma_alt] >> disch_then kall_tac >>
     irule prob_space_general_prod_measure >> simp[GSYM mcprob_space_alt] >>
     ntac 2 $ irule_at Any memoryless_channel_wf_prob_space_property >>
     qexistsl [‘DROP splitout’,‘TAKE splitout’] >>
     gvs[general_cross_def,pair_operation_weak_def] >>
-    rename [‘a ⧺ b’] >> ‘splitin = LENGTH a’ by simp[] >> pop_assum SUBST1_TAC >>
+    rename [‘x ⧺ y’] >> ‘splitin = LENGTH x’ by simp[] >> pop_assum SUBST1_TAC >>
     simp[FIRSTN_LENGTH_APPEND,DROP_LENGTH_APPEND] >> ntac 3 $ pop_assum kall_tac >>
     conj_tac
-    >- (qx_genl_tac [‘a’,‘b’] >> strip_tac >> ‘splitout = LENGTH a’ by simp[] >>
+    >- (qx_genl_tac [‘x’,‘y’] >> strip_tac >> ‘splitout = LENGTH x’ by simp[] >>
         pop_assum SUBST1_TAC >> simp[FIRSTN_LENGTH_APPEND,DROP_LENGTH_APPEND]) >>
     rw[] >> qspecl_then [‘a’,‘b’,‘c’,‘d’] mp_tac $ cj 1 APPEND_11_LENGTH >> simp[]
 QED
@@ -913,15 +912,15 @@ Proof
 QED
 
 Theorem wf_memoryless_channel_basic_fusion_channel_discrete:
-    ∀W0 W1 n0. discrete_mc W0 ∧ discrete_mc W1 ∧
-        (∀a0. a0 ∈ mcdomain W0 ⇒ LENGTH a0 = n0) ⇒
-        wf_memoryless_channel (basic_fusion_channel_rep n0 W0 W1)
+    ∀n W0 W1. discrete_mc W0 ∧ discrete_mc W1 ∧
+        (∀x0. x0 ∈ mcdomain W0 ⇒ LENGTH x0 = n) ⇒
+        wf_memoryless_channel (basic_fusion_channel_rep n W0 W1)
 Proof
     rw[wf_memoryless_channel_def,basic_fusion_channel_rep_def,
         mcprob_space0_def,mcsigma0_def,mcdomain0_def,mccodomain0_def,mcevents0_def,mcchannel0_def]
     >- simp[memoryless_channel_wf_sigma_algebra_property,sigma_algebra_general_sigma_weak] >> 
     gvs[IN_general_cross] >>
-    ‘TAKE n0 (a ++ b) = a ∧ DROP n0 (a ++ b) = b’ by (
+    ‘TAKE n (a ++ b) = a ∧ DROP n (a ++ b) = b’ by (
         res_tac >> gvs[TAKE_APPEND1,DROP_APPEND1]) >>
     ‘prob_space (general_prod_measure_space $++ (mcprob_space W0 a) (mcprob_space W1 b))’ suffices_by
         simp[general_prod_measure_space,general_sigma_def,sigma_def,
@@ -938,7 +937,7 @@ End
 
 (* Theorem(s) and proof by Claude, reworked *)
 Theorem basic_fusion_channel_components_discrete:
-    ∀W0 W1 splitin. discrete_mc W0 ∧ discrete_mc W1 ∧
+    ∀splitin W0 W1. discrete_mc W0 ∧ discrete_mc W1 ∧
         (∀x0. x0 ∈ mcdomain W0 ⇒ LENGTH x0 = splitin) ⇒
         mcdomain (basic_fusion_channel splitin W0 W1) =
             general_cross $++ (mcdomain W0) (mcdomain W1) ∧
@@ -955,7 +954,7 @@ Proof
 QED
 
 Theorem discrete_mc_basic_fusion_channel:
-    ∀W0 W1 splitin. discrete_mc W0 ∧ discrete_mc W1 ∧
+    ∀splitin W0 W1. discrete_mc W0 ∧ discrete_mc W1 ∧
         (∀x0. x0 ∈ mcdomain W0 ⇒ LENGTH x0 = splitin) ⇒
         discrete_mc (basic_fusion_channel splitin W0 W1)
 Proof
@@ -964,7 +963,7 @@ Proof
 QED
 
 Theorem basic_fusion_channel_prob_discrete:
-    ∀W0 W1 splitin splitout. discrete_mc W0 ∧ discrete_mc W1 ∧
+    ∀splitin splitout W0 W1. discrete_mc W0 ∧ discrete_mc W1 ∧
         (∀x0. x0 ∈ mcdomain W0 ⇒ LENGTH x0 = splitin) ∧
         (∀y0. y0 ∈ mccodomain W0 ⇒ LENGTH y0 = splitout) ⇒
         (∀xl yl. xl ∈ mcdomain (basic_fusion_channel splitin W0 W1) ∧
@@ -1002,9 +1001,9 @@ Proof
 QED
 
 Definition basic_power_channel_def:
-    basic_power_channel W 0 = list_lift_channel W ∧
-    basic_power_channel W (SUC n) =
-        basic_fusion_channel (2 ** n) (basic_power_channel W n) (basic_power_channel W n)
+    basic_power_channel 0 W = list_lift_channel W ∧
+    basic_power_channel (SUC n) W =
+        basic_fusion_channel (2 ** n) (basic_power_channel n W) (basic_power_channel n W)
 End
 
 (* The induction is carried on single-output probabilities; the event-level *)
@@ -1012,13 +1011,13 @@ End
 (* Some lemmas and proof by Claude, reworked *)
 Theorem basic_power_channel_discrete_ih_lemma[local]:
     ∀W. discrete_mc W ⇒ ∀n.
-        discrete_mc (basic_power_channel W n) ∧
-        mcdomain (basic_power_channel W n) = GEN_LIST_SET (mcdomain W) (2 ** n) ∧
-        mccodomain (basic_power_channel W n) = GEN_LIST_SET (mccodomain W) (2 ** n) ∧
-        mcevents (basic_power_channel W n) = POW (GEN_LIST_SET (mccodomain W) (2 ** n)) ∧
-        ∀xl yl. xl ∈ GEN_LIST_SET (mcdomain W) (2 ** n) ∧
-            yl ∈ GEN_LIST_SET (mccodomain W) (2 ** n) ⇒
-            mcp (basic_power_channel W n) xl yl =
+        discrete_mc (basic_power_channel n W) ∧
+        mcdomain (basic_power_channel n W) = GEN_LIST_SET (2 ** n) (mcdomain W) ∧
+        mccodomain (basic_power_channel n W) = GEN_LIST_SET (2 ** n) (mccodomain W) ∧
+        mcevents (basic_power_channel n W) = POW (GEN_LIST_SET (2 ** n) (mccodomain W)) ∧
+        ∀xl yl. xl ∈ GEN_LIST_SET (2 ** n) (mcdomain W) ∧
+            yl ∈ GEN_LIST_SET (2 ** n) (mccodomain W) ⇒
+            mcp (basic_power_channel n W) xl yl =
                 EXTREAL_PROD_IMAGE (λi. mcp W (EL i xl) (EL i yl)) (count (2 ** n))
 Proof
     gen_tac >> strip_tac >> Induct
@@ -1029,16 +1028,16 @@ Proof
     gs[] >> strip_tac >> simp[basic_power_channel_def]
     >- (irule discrete_mc_basic_fusion_channel >> simp[GEN_LIST_SET_DEF]) >>
     ‘(2:num) ** SUC n = 2 ** n + 2 ** n’ by simp[EXP] >> pop_assum SUBST1_TAC >>
-    qabbrev_tac ‘N = (2:num) ** n’ >> qabbrev_tac ‘WN = basic_power_channel W n’ >>
+    qabbrev_tac ‘N = (2:num) ** n’ >> qabbrev_tac ‘WN = basic_power_channel n W’ >>
     ‘∀x0. x0 ∈ mcdomain WN ⇒ LENGTH x0 = N’ by simp[GEN_LIST_SET_DEF] >>
     ‘∀y0. y0 ∈ mccodomain WN ⇒ LENGTH y0 = N’ by simp[GEN_LIST_SET_DEF] >>
-    qspecl_then [‘WN’,‘WN’,‘N’,‘N’] mp_tac $ cj 1 basic_fusion_channel_prob_discrete >>
+    qspecl_then [‘N’,‘N’,‘WN’,‘WN’] mp_tac $ cj 1 basic_fusion_channel_prob_discrete >>
     csimp[] >> disch_then kall_tac >>
-    qspecl_then [‘WN’,‘WN’,‘N’] mp_tac basic_fusion_channel_components_discrete >>
+    qspecl_then [‘N’,‘WN’,‘WN’] mp_tac basic_fusion_channel_components_discrete >>
     simp[] >> disch_then kall_tac >> csimp[] >>
     simp[general_cross_APPEND_GEN_LIST_SET] >> rw[] >>
-    qspecl_then [‘mcdomain W’,‘N’,‘N’,‘xl’] mp_tac TAKE_DROP_GEN_LIST_SET >>
-    qspecl_then [‘mccodomain W’,‘N’,‘N’,‘yl’] mp_tac TAKE_DROP_GEN_LIST_SET >>
+    qspecl_then [‘N’,‘N’,‘mcdomain W’,‘xl’] mp_tac TAKE_DROP_GEN_LIST_SET >>
+    qspecl_then [‘N’,‘N’,‘mccodomain W’,‘yl’] mp_tac TAKE_DROP_GEN_LIST_SET >>
     simp[] >> rw[] >>
     REWRITE_TAC[TIMES2,EXTREAL_PROD_IMAGE_COUNT_ADD] >> BETA_TAC >> MK_COMB_TAC
     >- (AP_TERM_TAC >> irule EXTREAL_PROD_IMAGE_EQ >> gs[GEN_LIST_SET_DEF,EL_TAKE]) >>
@@ -1046,29 +1045,29 @@ Proof
 QED
 
 Theorem discrete_mc_basic_power_channel:
-    ∀W. discrete_mc W ⇒ ∀n. discrete_mc (basic_power_channel W n)
+    ∀W. discrete_mc W ⇒ ∀n. discrete_mc (basic_power_channel n W)
 Proof
     simp[basic_power_channel_discrete_ih_lemma]
 QED
 
 Theorem basic_power_channel_components_discrete:
     ∀W. discrete_mc W ⇒ ∀n.
-        mcdomain (basic_power_channel W n) = GEN_LIST_SET (mcdomain W) (2 ** n) ∧
-        mccodomain (basic_power_channel W n) = GEN_LIST_SET (mccodomain W) (2 ** n) ∧
-        mcevents (basic_power_channel W n) = POW (GEN_LIST_SET (mccodomain W) (2 ** n))
+        mcdomain (basic_power_channel n W) = GEN_LIST_SET (2 ** n) (mcdomain W) ∧
+        mccodomain (basic_power_channel n W) = GEN_LIST_SET (2 ** n) (mccodomain W) ∧
+        mcevents (basic_power_channel n W) = POW (GEN_LIST_SET (2 ** n) (mccodomain W))
 Proof
     simp[basic_power_channel_discrete_ih_lemma]
 QED
 
 Theorem basic_power_channel_prob_discrete:
     ∀W. discrete_mc W ⇒ ∀n.
-        (∀xl yl. xl ∈ mcdomain (basic_power_channel W n) ∧
-            yl ∈ mccodomain (basic_power_channel W n) ⇒
-            mcp (basic_power_channel W n) xl yl =
+        (∀xl yl. xl ∈ mcdomain (basic_power_channel n W) ∧
+            yl ∈ mccodomain (basic_power_channel n W) ⇒
+            mcp (basic_power_channel n W) xl yl =
                 EXTREAL_PROD_IMAGE (λi. mcp W (EL i xl) (EL i yl)) (count (2 ** n))) ∧
-        ∀xl yls. xl ∈ mcdomain (basic_power_channel W n) ∧
-            yls ∈ mcevents (basic_power_channel W n) ⇒
-            mcchannel (basic_power_channel W n) xl yls =
+        ∀xl yls. xl ∈ mcdomain (basic_power_channel n W) ∧
+            yls ∈ mcevents (basic_power_channel n W) ⇒
+            mcchannel (basic_power_channel n W) xl yls =
                 ∑ (λyl. EXTREAL_PROD_IMAGE (λi. mcp W (EL i xl) (EL i yl)) (count (2 ** n))) yls
 Proof
     gen_tac >> strip_tac >> gen_tac >>
@@ -1099,8 +1098,8 @@ Definition XOR_fusion_channel_rep_def:
     XOR_fusion_channel_rep splitn W0 W1 = (
         general_cross $++ (mcdomain W0) (mcdomain W1),
         general_sigma $++ (mcsigma W0) (mcsigma W1),
-        (λa01. let a0 = TAKE splitn a01; a1 = DROP splitn a01 in
-            general_prod_measure $++ (mcprob_space W0 (MAP2 BIT_XOR a0 a1)) (mcprob_space W1 a1)))
+        (λx01. let x0 = TAKE splitn x01; x1 = DROP splitn x01 in
+            general_prod_measure $++ (mcprob_space W0 (MAP2 BIT_XOR x0 x1)) (mcprob_space W1 x1)))
 End
 
 Definition XOR_fusion_channel_def:
@@ -1163,14 +1162,14 @@ QED
 
 Theorem wf_memoryless_channel_XOR_fusion_channel_rep:
     ∀n W0 W1. discrete_mc W0 ∧ discrete_mc W1 ∧
-        mcdomain W0 = GEN_LIST_SET 𝕌(:BIT) n ∧ mcdomain W1 = GEN_LIST_SET 𝕌(:BIT) n ⇒
+        mcdomain W0 = GEN_LIST_SET n 𝕌(:BIT) ∧ mcdomain W1 = GEN_LIST_SET n 𝕌(:BIT) ⇒
         wf_memoryless_channel (XOR_fusion_channel_rep n W0 W1)
 Proof
     rw[] >> irule wf_memoryless_channel_cong >>
-    qabbrev_tac ‘f = (λa01. let a0 = TAKE n a01; a1 = DROP n a01 in (MAP2 BIT_XOR a0 a1) ++ a1)’ >>
+    qabbrev_tac ‘f = (λx01. let x0 = TAKE n x01; x1 = DROP n x01 in (MAP2 BIT_XOR x0 x1) ++ x1)’ >>
     qexists ‘function_compose_channel_rep (basic_fusion_channel n W0 W1) f’ >>
     irule_at Any wf_memoryless_channel_function_compose_channel_rep >>
-    ‘∀a0. a0 ∈ mcdomain W0 ⇒ LENGTH a0 = n’ by simp[GEN_LIST_SET_DEF] >>
+    ‘∀x0. x0 ∈ mcdomain W0 ⇒ LENGTH x0 = n’ by simp[GEN_LIST_SET_DEF] >>
     simp[function_compose_channel_rep_def,XOR_fusion_channel_rep_def,mcsigma_alt,
         basic_fusion_channel_components_discrete,mcevents0_def,mcsigma0_def,mcdomain0_def,mcchannel0_def] >>
     simp[iffLR discrete_mc_def,mcevents_discrete,general_sigma_POW_FINITE] >>
@@ -1190,8 +1189,8 @@ QED
 
 Theorem XOR_fusion_channel_components_discrete:
      ∀n W0 W1. discrete_mc W0 ∧ discrete_mc W1 ∧
-        mcdomain W0 = GEN_LIST_SET 𝕌(:BIT) n ∧ mcdomain W1 = GEN_LIST_SET 𝕌(:BIT) n ⇒
-        mcdomain (XOR_fusion_channel n W0 W1) = GEN_LIST_SET 𝕌(:BIT) (2 * n) ∧
+        mcdomain W0 = GEN_LIST_SET n 𝕌(:BIT) ∧ mcdomain W1 = GEN_LIST_SET n 𝕌(:BIT) ⇒
+        mcdomain (XOR_fusion_channel n W0 W1) = GEN_LIST_SET (2 * n) 𝕌(:BIT) ∧
         mccodomain (XOR_fusion_channel n W0 W1) = general_cross $++ (mccodomain W0) (mccodomain W1) ∧
         mcevents (XOR_fusion_channel n W0 W1) = POW (general_cross $++ (mccodomain W0) (mccodomain W1))
 Proof
@@ -1206,7 +1205,7 @@ QED
 (* Proof by Claude *)
 Theorem discrete_mc_XOR_fusion_channel:
      ∀n W0 W1. discrete_mc W0 ∧ discrete_mc W1 ⇒
-        mcdomain W0 = GEN_LIST_SET 𝕌(:BIT) n ∧ mcdomain W1 = GEN_LIST_SET 𝕌(:BIT) n ⇒
+        mcdomain W0 = GEN_LIST_SET n 𝕌(:BIT) ∧ mcdomain W1 = GEN_LIST_SET n 𝕌(:BIT) ⇒
         discrete_mc (XOR_fusion_channel n W0 W1)
 Proof
     rw[] >> simp[discrete_mc_def,XOR_fusion_channel_components_discrete,IN_POW] >>
@@ -1215,30 +1214,30 @@ QED
 
 (* Proof by Claude *)
 Theorem XOR_fusion_channel_prob_discrete:
-     ∀n W0 W1 splitout. discrete_mc W0 ∧ discrete_mc W1 ⇒
-        mcdomain W0 = GEN_LIST_SET 𝕌(:BIT) n ∧ mcdomain W1 = GEN_LIST_SET 𝕌(:BIT) n ∧
+     ∀splitin splitout W0 W1. discrete_mc W0 ∧ discrete_mc W1 ⇒
+        mcdomain W0 = GEN_LIST_SET splitin 𝕌(:BIT) ∧ mcdomain W1 = GEN_LIST_SET splitin 𝕌(:BIT) ∧
         (∀y0. y0 ∈ mccodomain W0 ⇒ LENGTH y0 = splitout) ⇒
-        (∀xl yl. xl ∈ mcdomain (XOR_fusion_channel n W0 W1) ∧
-            yl ∈ mccodomain (XOR_fusion_channel n W0 W1) ⇒
-            mcp (XOR_fusion_channel n W0 W1) xl yl =
-                mcp W0 (MAP2 BIT_XOR (TAKE n xl) (DROP n xl)) (TAKE splitout yl) *
-                mcp W1 (DROP n xl) (DROP splitout yl)) ∧
-        (∀xl yls. xl ∈ mcdomain (XOR_fusion_channel n W0 W1) ∧
-            yls ∈ mcevents (XOR_fusion_channel n W0 W1) ⇒
-            mcchannel (XOR_fusion_channel n W0 W1) xl yls =
-                ∑ (λyl. mcp W0 (MAP2 BIT_XOR (TAKE n xl) (DROP n xl)) (TAKE splitout yl) *
-                        mcp W1 (DROP n xl) (DROP splitout yl)) yls)
+        (∀xl yl. xl ∈ mcdomain (XOR_fusion_channel splitin W0 W1) ∧
+            yl ∈ mccodomain (XOR_fusion_channel splitin W0 W1) ⇒
+            mcp (XOR_fusion_channel splitin W0 W1) xl yl =
+                mcp W0 (MAP2 BIT_XOR (TAKE splitin xl) (DROP splitin xl)) (TAKE splitout yl) *
+                mcp W1 (DROP splitin xl) (DROP splitout yl)) ∧
+        (∀xl yls. xl ∈ mcdomain (XOR_fusion_channel splitin W0 W1) ∧
+            yls ∈ mcevents (XOR_fusion_channel splitin W0 W1) ⇒
+            mcchannel (XOR_fusion_channel splitin W0 W1) xl yls =
+                ∑ (λyl. mcp W0 (MAP2 BIT_XOR (TAKE splitin xl) (DROP splitin xl)) (TAKE splitout yl) *
+                        mcp W1 (DROP splitin xl) (DROP splitout yl)) yls)
 Proof
     rpt gen_tac >> ntac 2 strip_tac >> reverse $ conj_asm1_tac
     >- (ho_match_mp_tac mc_mcchannel_sum_discrete' >>
         simp[discrete_mc_XOR_fusion_channel]) >>
-    ‘wf_memoryless_channel (XOR_fusion_channel_rep n W0 W1)’ by
+    ‘wf_memoryless_channel (XOR_fusion_channel_rep splitin W0 W1)’ by
         simp[wf_memoryless_channel_XOR_fusion_channel_rep] >>
     simp[XOR_fusion_channel_components_discrete] >> rpt gen_tac >> strip_tac >>
     simp[mcp_def,XOR_fusion_channel_def,memoryless_channel_ABS_components] >>
     simp[XOR_fusion_channel_rep_def,mcchannel0_def] >>
-    qspecl_then [‘splitout’,‘mcprob_space W0 (MAP2 BIT_XOR (TAKE n xl) (DROP n xl))’,
-        ‘mcprob_space W1 (DROP n xl)’,‘{yl}’]
+    qspecl_then [‘splitout’,‘mcprob_space W0 (MAP2 BIT_XOR (TAKE splitin xl) (DROP splitin xl))’,
+        ‘mcprob_space W1 (DROP splitin xl)’,‘{yl}’]
         mp_tac discrete_measure_space_general_prod_measure_APPEND_sum >>
     simp[measure_mcprob_space] >> disch_then irule >>
     ntac 2 $ irule_at Any $ cj 1 $ iffLR discrete_prob_space_alt >>
