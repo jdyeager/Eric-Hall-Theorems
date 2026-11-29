@@ -856,9 +856,17 @@ Definition BIT_NOT_DEF:
     BIT_NOT ONE = ZERO
 End
 
-Datatype:
-    POLE = POS | NEG
-End
+Theorem UNIV_BIT:
+    𝕌(:BIT) = {ZERO; ONE}
+Proof
+    simp[EXTENSION] >> Cases >> simp[]
+QED
+
+Theorem FINITE_UNIV_BIT:
+    FINITE 𝕌(:BIT)
+Proof
+    simp[UNIV_BIT]
+QED
 
 (*** Compound Channels ***)
 
@@ -1195,29 +1203,49 @@ Proof
     simp[mcsigma_discrete,iffLR discrete_mc_def,general_sigma_POW_FINITE]
 QED
 
+(* Proof by Claude *)
 Theorem discrete_mc_XOR_fusion_channel:
      ∀n W0 W1. discrete_mc W0 ∧ discrete_mc W1 ⇒
         mcdomain W0 = GEN_LIST_SET 𝕌(:BIT) n ∧ mcdomain W1 = GEN_LIST_SET 𝕌(:BIT) n ⇒
         discrete_mc (XOR_fusion_channel n W0 W1)
 Proof
-    cheat
+    rw[] >> simp[discrete_mc_def,XOR_fusion_channel_components_discrete,IN_POW] >>
+    simp[iffLR discrete_mc_def,FINITE_general_cross,FINITE_GEN_LIST_SET,FINITE_UNIV_BIT]
 QED
 
+(* Proof by Claude *)
 Theorem XOR_fusion_channel_prob_discrete:
-     ∀n W0 W1. discrete_mc W0 ∧ discrete_mc W1 ⇒
-        mcdomain W0 = GEN_LIST_SET 𝕌(:BIT) n ∧ mcdomain W1 = GEN_LIST_SET 𝕌(:BIT) n ⇒
+     ∀n W0 W1 splitout. discrete_mc W0 ∧ discrete_mc W1 ⇒
+        mcdomain W0 = GEN_LIST_SET 𝕌(:BIT) n ∧ mcdomain W1 = GEN_LIST_SET 𝕌(:BIT) n ∧
+        (∀y0. y0 ∈ mccodomain W0 ⇒ LENGTH y0 = splitout) ⇒
         (∀xl yl. xl ∈ mcdomain (XOR_fusion_channel n W0 W1) ∧
             yl ∈ mccodomain (XOR_fusion_channel n W0 W1) ⇒
             mcp (XOR_fusion_channel n W0 W1) xl yl =
-                mcp W0 (MAP2 BIT_XOR (TAKE n xl) (DROP n xl)) (TAKE n yl) *
-                mcp W1 (DROP n xl) (DROP n yl)) ∧
+                mcp W0 (MAP2 BIT_XOR (TAKE n xl) (DROP n xl)) (TAKE splitout yl) *
+                mcp W1 (DROP n xl) (DROP splitout yl)) ∧
         (∀xl yls. xl ∈ mcdomain (XOR_fusion_channel n W0 W1) ∧
             yls ∈ mcevents (XOR_fusion_channel n W0 W1) ⇒
             mcchannel (XOR_fusion_channel n W0 W1) xl yls =
-                ∑ (λyl. mcp W0 (TAKE n xl) (TAKE n yl) *
-                        mcp W1 (DROP n xl) (DROP n yl)) yls)
+                ∑ (λyl. mcp W0 (MAP2 BIT_XOR (TAKE n xl) (DROP n xl)) (TAKE splitout yl) *
+                        mcp W1 (DROP n xl) (DROP splitout yl)) yls)
 Proof
-    cheat
+    rpt gen_tac >> ntac 2 strip_tac >> reverse $ conj_asm1_tac
+    >- (ho_match_mp_tac mc_mcchannel_sum_discrete' >>
+        simp[discrete_mc_XOR_fusion_channel]) >>
+    ‘wf_memoryless_channel (XOR_fusion_channel_rep n W0 W1)’ by
+        simp[wf_memoryless_channel_XOR_fusion_channel_rep] >>
+    simp[XOR_fusion_channel_components_discrete] >> rpt gen_tac >> strip_tac >>
+    simp[mcp_def,XOR_fusion_channel_def,memoryless_channel_ABS_components] >>
+    simp[XOR_fusion_channel_rep_def,mcchannel0_def] >>
+    qspecl_then [‘splitout’,‘mcprob_space W0 (MAP2 BIT_XOR (TAKE n xl) (DROP n xl))’,
+        ‘mcprob_space W1 (DROP n xl)’,‘{yl}’]
+        mp_tac discrete_measure_space_general_prod_measure_APPEND_sum >>
+    simp[measure_mcprob_space] >> disch_then irule >>
+    ntac 2 $ irule_at Any $ cj 1 $ iffLR discrete_prob_space_alt >>
+    ntac 2 $ irule_at Any $ discrete_mc_discrete_prob_space_channel >> simp[] >>
+    simp[general_prod_measure_space_def,mcprob_space_alt,mcevents_discrete] >>
+    simp[iffLR discrete_mc_def,general_sigma_POW_FINITE,IN_POW] >>
+    gs[GEN_LIST_SET_DEF,LENGTH_MAP2]
 QED
 
 (*
@@ -1287,6 +1315,10 @@ End
 *)
 
 (*** Split Channels ***)
+
+Datatype:
+    POLE = POS | NEG
+End
 
 (* Prove wf *)
 Definition negative_pole_channel_rep_def:
