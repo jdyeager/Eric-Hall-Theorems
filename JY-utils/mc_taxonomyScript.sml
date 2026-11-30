@@ -1077,23 +1077,6 @@ Proof
     simp[basic_power_channel_discrete_ih_lemma]
 QED
 
-(* Prove wf *)
-(*
-Definition XOR_fusion_channel_rep_def:
-    XOR_fusion_channel_rep W0 W1 = (
-        general_cross $++ (mcdomain W0) (mcdomain W1),
-        general_sigma $++ (mcsigma W0) (mcsigma W1),
-        (λa01.
-            let
-                a0 = TAKE ((LENGTH a01) DIV 2) a01;
-                a1 = DROP ((LENGTH a01) DIV 2) a01
-            in
-                general_prod_measure $++
-                (mccodomain W0, mcevents W0, mcchannel W0 (MAP2 BIT_XOR a0 a1))
-                (mccodomain W1, mcevents W1, mcchannel W1 a1)))
-End
-*)
-
 Definition XOR_fusion_channel_rep_def:
     XOR_fusion_channel_rep splitn W0 W1 = (
         general_cross $++ (mcdomain W0) (mcdomain W1),
@@ -1149,6 +1132,13 @@ Proof
     simp[mccodomain0_def,mcevents0_def,mcsigma0_def]
 QED
 
+Definition memoryless_channel_rep_cong_def:
+    memoryless_channel_rep_cong Wp W ⇔
+        mcdomain0 Wp = mcdomain0 W ∧ mcsigma0 Wp = mcsigma0 W ∧
+        (∀x ys. x ∈ mcdomain0 W ∧ ys ∈ mcevents0 W ⇒ mcchannel0 Wp x ys = mcchannel0 W x ys)
+End
+
+(*
 Theorem wf_memoryless_channel_cong:
     ∀W Wp. mcdomain0 Wp = mcdomain0 W ∧ mcsigma0 Wp = mcsigma0 W ∧
         (∀x ys. x ∈ mcdomain0 W ∧ ys ∈ mcevents0 W ⇒ mcchannel0 Wp x ys = mcchannel0 W x ys) ∧
@@ -1185,6 +1175,62 @@ Proof
         gs[GEN_LIST_SET_DEF] >> metis_tac[TAKE_LENGTH_APPEND,DROP_LENGTH_APPEND]) >>
     simp[] >> ‘LENGTH (MAP2 BIT_XOR a b) = n’ by simp[LENGTH_MAP2] >>
     metis_tac[TAKE_LENGTH_APPEND,DROP_LENGTH_APPEND]
+QED
+*)
+
+Theorem wf_memoryless_channel_cong:
+    ∀W Wp. memoryless_channel_rep_cong Wp W ∧ wf_memoryless_channel W ⇒ wf_memoryless_channel Wp
+Proof
+    rw[wf_memoryless_channel_def,mcprob_space0_def,memoryless_channel_rep_cong_def] >>
+    gs[mcsigma0_alt] >> irule $ iffLR prob_space_cong >> first_x_assum $ irule_at Any >>
+    first_assum $ irule_at Any >> simp[]
+QED
+
+Definition polar_transform_step_def:
+    polar_transform_step n l = (MAP2 BIT_XOR (TAKE n l) (DROP n l)) ++ (DROP n l)
+End
+
+Theorem polar_transform_step_split:
+    ∀n a b. LENGTH a = n ⇒
+        polar_transform_step n (a ++ b) = (MAP2 BIT_XOR a b) ++ b
+Proof
+    rw[polar_transform_step_def] >>
+    simp[TAKE_LENGTH_APPEND,DROP_LENGTH_APPEND]
+QED
+
+Theorem XOR_fusion_function_compose_basic_fusion:
+    ∀n W0 W1. discrete_mc W0 ∧ discrete_mc W1 ∧
+        mcdomain W0 = GEN_LIST_SET n 𝕌(:BIT) ∧ mcdomain W1 = GEN_LIST_SET n 𝕌(:BIT) ⇒
+        memoryless_channel_rep_cong (XOR_fusion_channel_rep n W0 W1)
+            (function_compose_channel_rep (basic_fusion_channel n W0 W1) (polar_transform_step n))
+Proof
+    rw[] >> simp[memoryless_channel_rep_cong_def] >>
+    ‘∀x0. x0 ∈ mcdomain W0 ⇒ LENGTH x0 = n’ by simp[GEN_LIST_SET_DEF] >>
+    simp[function_compose_channel_rep_def,XOR_fusion_channel_rep_def,mcsigma_alt,
+        basic_fusion_channel_components_discrete,mcevents0_def,mcsigma0_def,mcdomain0_def,mcchannel0_def] >>
+    simp[iffLR discrete_mc_def,mcevents_discrete,general_sigma_POW_FINITE] >>
+    simp[basic_fusion_channel_def,wf_memoryless_channel_basic_fusion_channel_discrete,
+        memoryless_channel_ABS_components] >>
+    simp[basic_fusion_channel_rep_def,mcchannel0_def] >>
+    rw[IN_POW] >> gvs[general_cross_def,GEN_LIST_SET_DEF] >>
+    simp[polar_transform_step_split,TAKE_LENGTH_APPEND,DROP_LENGTH_APPEND] >>
+    ‘LENGTH a = LENGTH (MAP2 BIT_XOR a b)’ by simp[LENGTH_MAP2] >>
+    pop_assum SUBST1_TAC >> simp[TAKE_LENGTH_APPEND,DROP_LENGTH_APPEND]
+QED
+
+Theorem wf_memoryless_channel_XOR_fusion_channel_rep:
+    ∀n W0 W1. discrete_mc W0 ∧ discrete_mc W1 ∧
+        mcdomain W0 = GEN_LIST_SET n 𝕌(:BIT) ∧ mcdomain W1 = GEN_LIST_SET n 𝕌(:BIT) ⇒
+        wf_memoryless_channel (XOR_fusion_channel_rep n W0 W1)
+Proof
+    rw[] >> irule wf_memoryless_channel_cong >>
+    irule_at Any XOR_fusion_function_compose_basic_fusion >> simp[] >>
+    irule_at Any wf_memoryless_channel_function_compose_channel_rep >>
+    ‘∀x0. x0 ∈ mcdomain W0 ⇒ LENGTH x0 = n’ by simp[GEN_LIST_SET_DEF] >>
+    simp[basic_fusion_channel_components_discrete,FUNSET,general_cross_def,
+        PULL_EXISTS,GEN_LIST_SET_DEF] >>
+    rw[] >> pop_assum $ assume_tac o SYM >> simp[polar_transform_step_split] >>
+    irule_at (Pos hd) EQ_REFL >> simp[LENGTH_MAP2]
 QED
 
 Theorem XOR_fusion_channel_components_discrete:
@@ -1248,41 +1294,27 @@ Proof
 QED
 
 (*
-(* (∀a0. a0 ∈ mcdomain W0 ⇒ LENGTH a0 = splitn) *)
-Theorem XOR_fusion_function_compose_basic_fusion_discrete:
-    ∀n W0 W1 f. discrete_mc W0 ∧ discrete_mc W1 ∧
-        mcdomain W0 = GEN_LIST_SET 𝕌(:BIT) n ∧ mcdomain W1 = GEN_LIST_SET 𝕌(:BIT) n ⇒
-        XOR_fusion_channel n W0 W1 =
-            function_compose_channel (basic_fusion_channel n W0 W1)
-            (λa01. let a0 = TAKE n a01; a1 = DROP n a01 in (MAP2 BIT_XOR a0 a1) ++ a1)
-Proof
-    rw[] >>
-    ‘∀a0. a0 ∈ mcdomain W0 ⇒ LENGTH a0 = n’ by simp[GEN_LIST_SET_DEF] >>
-    drule_all_then assume_tac wf_memoryless_channel_basic_fusion_channel_discrete >>
-    qmatch_goalsub_abbrev_tac ‘function_compose_channel W01 f’ >>
-    ‘f ∈ (mcdomain W01 → mcdomain W01)’ by (UNABBREV_ALL_TAC >>
-        simp[FUNSET,basic_fusion_channel_components_discrete,general_cross_def,PULL_EXISTS] >>
-        rw[] >> qexistsl [‘MAP2 BIT_XOR a b’,‘b’] >> simp[] >>
-        gs[GEN_LIST_SET_DEF] >> metis_tac[TAKE_LENGTH_APPEND,DROP_LENGTH_APPEND]) >>
-    simp[XOR_fusion_channel_def,function_compose_channel_def] >> AP_TERM_TAC >>
-    simp[Abbr ‘W01’,XOR_fusion_channel_rep_def,function_compose_channel_rep_def,
-        basic_fusion_channel_components_discrete,mcsigma_alt] >>
-    simp[iffLR discrete_mc_def,mcevents_discrete,general_sigma_POW_FINITE] >>
-    simp[FUN_EQ_THM,basic_fusion_channel_def,basic_fusion_channel_def,memoryless_channel_ABS_components] >>
-    simp[basic_fusion_channel_rep_def,mcchannel0_def,Abbr ‘f’]
+Definition XOR_fusion_channel_rep_def:
+    XOR_fusion_channel_rep splitn W0 W1 = (
+        general_cross $++ (mcdomain W0) (mcdomain W1),
+        general_sigma $++ (mcsigma W0) (mcsigma W1),
+        (λx01. let x0 = TAKE splitn x01; x1 = DROP splitn x01 in
+            general_prod_measure $++ (mcprob_space W0 (MAP2 BIT_XOR x0 x1)) (mcprob_space W1 x1)))
+End
 
+Definition XOR_fusion_channel_def:
+    XOR_fusion_channel splitn W0 W1 = memoryless_channel_ABS (XOR_fusion_channel_rep splitn W0 W1)
+End
+*)
 
-    simp[GSYM mcsigma_alt] >> 
-    
-    simp[XOR_fusion_channel_def,function_compose_channel_def]
-QED
+Definition XOR_power_channel_def:
+    XOR_power_channel 0 W = list_lift_channel W ∧
+    XOR_power_channel (SUC n) W =
+        XOR_fusion_channel (2 ** n) (XOR_power_channel n W) (XOR_power_channel n W)
+End
 
-memoryless_channel_ABS_components
-basic_fusion_channel_rep_def
-XOR_fusion_channel_rep_def
-basic_fusion_channel_def
-basic_fusion_channel_components_discrete
-basic_fusion_channel_prob_discrete
+(*
+
 *)
 
 Definition polar_transform_def:
