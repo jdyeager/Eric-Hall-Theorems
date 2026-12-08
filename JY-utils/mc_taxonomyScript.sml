@@ -1313,10 +1313,6 @@ Definition XOR_power_channel_def:
         XOR_fusion_channel (2 ** n) (XOR_power_channel n W) (XOR_power_channel n W)
 End
 
-(*
-
-*)
-
 Definition polar_transform_def:
     polar_transform 0 l = l ∧
     polar_transform (SUC n) l =
